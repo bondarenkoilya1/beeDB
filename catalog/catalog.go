@@ -9,6 +9,10 @@ import (
 	"regexp"
 )
 
+const rootPage shared.PageID = 0
+
+var signatureRe = regexp.MustCompile(`\[relation:.+?;cells:.+?]`)
+
 // AddCatalogPage automatically installs the nextPage to InvalidPageNumber
 // because we suggest that you almost always may not know its value
 func AddCatalogPage(f *os.File, page shared.PageID, b []byte) error {
@@ -46,49 +50,50 @@ func AddCatalogPage(f *os.File, page shared.PageID, b []byte) error {
 	return nil
 }
 
-// ListRelations receives the relations from system catalog file.
-// ListRelations would probably error If it gets any other files except catalog ones,
-// because encoding syntax is different
-func ListRelations(f *os.File, pages []shared.PageID) ([]relation.Relation, error) {
-	signatures, err := readSignatures(f, pages)
-	if err != nil {
-		return nil, fmt.Errorf("read signatures: %w", err)
+// ListRelations reads the whole system catalog chain starting at the root page
+// and returns every relation stored in it.
+func ListRelations(f *os.File) ([]relation.Relation, error) {
+	if f == nil {
+		return nil, shared.ErrInvalidFile
 	}
+
+	pages, err := storage.ChainPages(f, rootPage, storage.PageCatalog)
+	if err != nil {
+		return nil, fmt.Errorf("walk catalog chain: %w", err)
+	}
+
+	payload, err := readPayload(f, pages)
+	if err != nil {
+		return nil, fmt.Errorf("read catalog payload: %w", err)
+	}
+
+	signatures := signatureRe.FindAll(payload, -1)
 
 	relations := make([]relation.Relation, 0, len(signatures))
 	for _, s := range signatures {
-		r, err := decode(s)
+		r, err := decode(string(s))
 		if err != nil {
-			return nil, fmt.Errorf("decode relation: %w", err)
+			return nil, fmt.Errorf("decode relation %q: %w", s, err)
 		}
-
 		relations = append(relations, r)
 	}
 
 	return relations, nil
 }
 
-func readSignatures(f *os.File, pages []shared.PageID) ([]string, error) {
-	if f == nil {
-		return nil, shared.ErrInvalidFile
-	}
+// readPayload concatenates page payloads (without headers) in chain order.
+func readPayload(f *os.File, pages []shared.PageID) ([]byte, error) {
+	const payloadSize = storage.PageSize - storage.PageHeaderSize
 
-	if len(pages) == 0 {
-		return nil, nil
-	}
+	page := make([]byte, storage.PageSize) // reused for every page
+	payload := make([]byte, 0, len(pages)*payloadSize)
 
-	buffer := make([]byte, storage.PageSize*len(pages))
-	for i, p := range pages {
-		start := i * storage.PageSize
-		end := start + storage.PageSize
-
-		if err := storage.ReadPage(f, p, buffer[start:end]); err != nil {
+	for _, p := range pages {
+		if err := storage.ReadPage(f, p, page); err != nil {
 			return nil, fmt.Errorf("read page %d: %w", p, err)
 		}
+		payload = append(payload, page[storage.PageHeaderSize:]...)
 	}
 
-	r := regexp.MustCompile(`\[relation:.+?;cells:.+?]`)
-	signatures := r.FindAllString(string(buffer), -1)
-
-	return signatures, nil
+	return payload, nil
 }

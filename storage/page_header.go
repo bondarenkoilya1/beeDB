@@ -86,6 +86,46 @@ func FindLastPageInChain(f *os.File, page shared.PageID) (shared.PageID, error) 
 	}
 }
 
+// ChainPages returns IDs of all pages in the chain starting at start, in order.
+// It fails if a page has a type other than want, or if the chain contains a cycle.
+func ChainPages(f *os.File, start shared.PageID, want PageType) ([]shared.PageID, error) {
+	if f == nil {
+		return nil, shared.ErrInvalidFile
+	}
+
+	var buffer [PageHeaderSize]byte
+	visited := make(map[shared.PageID]struct{})
+	var pages []shared.PageID
+
+	page := start
+	for {
+		if _, seen := visited[page]; seen {
+			return nil, fmt.Errorf("cycle in page chain at page %d", page)
+		}
+		visited[page] = struct{}{}
+
+		if err := ReadPageHeader(f, page, buffer[:]); err != nil {
+			return nil, fmt.Errorf("chain pages: %w", err)
+		}
+
+		header, err := decodePageHeader(buffer[:])
+		if err != nil {
+			return nil, fmt.Errorf("chain pages: decode header of page %d: %w", page, err)
+		}
+
+		if header.Type != want {
+			return nil, fmt.Errorf("page %d has type %d, want %d", page, header.Type, want)
+		}
+
+		pages = append(pages, page)
+
+		if header.NextPage == InvalidPageNumber {
+			return pages, nil
+		}
+		page = header.NextPage
+	}
+}
+
 func encodePageHeader(header PageHeader) []byte {
 	buffer := make([]byte, PageHeaderSize)
 	binary.LittleEndian.PutUint32(buffer[0:4], header.Type)

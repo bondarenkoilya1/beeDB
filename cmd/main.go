@@ -15,12 +15,6 @@ import (
 
 // todo: create shared type for our file like { Database *os.File }
 
-/* todo:
-We already automatically set next page on catalog page creation.
-Our last task is to write the loop in ListRelations function which will go for all cat. pages and list our relations
-So we don't need to pass page numbers manually
-*/
-
 // main is responsible for:
 // 1. creation of file if arg did send invalid filename and pass to write()
 // 2. formatting content string and splitting by pseudo-strings'
