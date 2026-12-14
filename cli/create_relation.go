@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"beeDB/catalog"
 	"beeDB/relation"
 	"beeDB/storage"
 	"fmt"
@@ -13,35 +14,31 @@ func HandleCreateRelation(path string, r relation.Relation) error {
 		return fmt.Errorf("create relation template: %w", err)
 	}
 
-	file, err := os.OpenFile(path, os.O_RDWR, 0)
+	f, err := os.OpenFile(path, os.O_RDWR, 0)
 	if err != nil {
 		return fmt.Errorf("open file %q: %w", path, err)
 	}
-	defer file.Close()
+	defer f.Close()
 
-	pageCount, err := storage.GetPageCount(file)
+	// 1) страница под данные самой таблицы
+	dataPage, err := storage.AllocPage(f)
 	if err != nil {
-		return fmt.Errorf("create relation: %w", err)
+		return fmt.Errorf("alloc data page: %w", err)
 	}
 
-	// calculate required pages, allocates
-	required := storage.PagesRequired(len(encoded))
-	data := make([]byte, required*storage.PageSize)
-	copy(data, encoded)
-
-	// calculate offset and write pages
-	offset := int64(storage.HeaderSize) +
-		int64(pageCount)*int64(storage.PageSize)
-	if _, err := file.WriteAt(data, offset); err != nil {
-		return fmt.Errorf("write relation: %w", err)
+	header := storage.PageHeader{
+		Type:     storage.PageData,
+		NextPage: storage.InvalidPageNumber,
+	}
+	empty := make([]byte, storage.PayloadSize)
+	if err := storage.WritePage(f, dataPage, header, empty); err != nil {
+		return fmt.Errorf("write data page %d: %w", dataPage, err)
 	}
 
-	if err := storage.UpdatePageCount(file, pageCount+uint32(required)); err != nil {
-		return fmt.Errorf("create relation: %w", err)
+	// 2) описание таблицы в каталог
+	if err := catalog.AddRelation(f, encoded); err != nil {
+		return fmt.Errorf("add relation to catalog: %w", err)
 	}
-
-	// update catalog
-	fmt.Println(string(encoded))
 
 	return nil
 }

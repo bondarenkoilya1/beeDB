@@ -17,7 +17,7 @@
 
 1. B+ tree
 2. Slotted page
-3. Heap file
+3. Heap f
 4. Row format (null bitmap, varint)
 5. Hash table
 6. LRU / clock
