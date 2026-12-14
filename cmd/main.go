@@ -15,6 +15,26 @@ import (
 
 // todo: create shared type for our file like { Database *os.File }
 
+/*
+1. TODO: Watch out if CreateRelation adds it to the catalog
+2. TODO: Add CLI command to list all relations — analogue is \dt (psql) (describe - tables)
+4. TODO: Guess we need CRUD for create_db?
+*/
+
+/* TODO: CRUD of create_relation
+
+create (psql: CREATE TABLE): should add complete relation to the file and write its short version to the catalog
+		 + write relation list numbers to the catalog
+
+update (psql: ALTER): should edit at two places as well
+		 + edit relation list numbers at catalog
+
+read (psql: SELECT): should read all pages of specific relation: gather its data and log it
+
+delete (psql: DELETE TABLE): should clear pages and remove data from cat
+		 + decide what to do with empty pages
+*/
+
 // main is responsible for:
 // 1. creation of file if arg did send invalid filename and pass to write()
 // 2. formatting content string and splitting by pseudo-strings'

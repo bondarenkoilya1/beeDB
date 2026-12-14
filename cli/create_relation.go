@@ -25,7 +25,7 @@ func HandleCreateRelation(path string, r relation.Relation) error {
 	}
 
 	// calculate required pages, allocates
-	required := (len(encoded) + storage.PageSize - 1) / storage.PageSize
+	required := storage.PagesRequired(len(encoded))
 	data := make([]byte, required*storage.PageSize)
 	copy(data, encoded)
 
@@ -39,6 +39,9 @@ func HandleCreateRelation(path string, r relation.Relation) error {
 	if err := storage.UpdatePageCount(file, pageCount+uint32(required)); err != nil {
 		return fmt.Errorf("create relation: %w", err)
 	}
+
+	// update catalog
+	fmt.Println(string(encoded))
 
 	return nil
 }
