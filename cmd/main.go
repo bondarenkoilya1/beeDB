@@ -16,8 +16,6 @@ import (
 // todo: create shared type for our file like { Database *os.File }
 
 /*
-1. TODO: Watch out if CreateRelation adds it to the catalog
-2. TODO: Add CLI command to list all relations — analogue is \dt (psql) (describe - tables)
 4. TODO: Guess we need CRUD for create_db?
 */
 
@@ -71,6 +69,15 @@ func main() {
 		}
 		if err := cli.HandleCreateRelation(args[1], r); err != nil {
 			slog.Error("create relation failed", "err", err)
+			os.Exit(1)
+		}
+	case "dt":
+		if args[1] == "" {
+			shared.UsageError(fmt.Errorf("usage: dt <path>"))
+			return
+		}
+		if err := cli.HandleDescribeRelations(args[1]); err != nil {
+			slog.Error("describe relation failed", "err", err)
 			os.Exit(1)
 		}
 	default:
