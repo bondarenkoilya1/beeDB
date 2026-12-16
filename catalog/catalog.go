@@ -73,7 +73,7 @@ func ListRelations(f *os.File) ([]relation.Relation, error) {
 
 	relations := make([]relation.Relation, 0, len(signatures))
 	for _, s := range signatures {
-		r, err := decode(string(s))
+		r, err := relation.Decode(string(s))
 		if err != nil {
 			return nil, fmt.Errorf("decode relation %q: %w", s, err)
 		}

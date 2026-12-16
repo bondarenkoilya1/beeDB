@@ -67,12 +67,14 @@ func main() {
 				{Name: "text", DataType: relation.TypeText},
 			},
 		}
+
+		//args: "[relation:ava;cells:{a:0}]"
 		if err := cli.HandleCreateRelation(args[1], r); err != nil {
 			slog.Error("create relation failed", "err", err)
 			os.Exit(1)
 		}
 	case "dt":
-		if args[1] == "" {
+		if len(args) != 2 || args[1] == "" {
 			shared.UsageError(fmt.Errorf("usage: dt <path>"))
 			return
 		}
