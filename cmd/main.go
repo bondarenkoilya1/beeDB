@@ -3,10 +3,10 @@ package main
 import (
 	shared "beeDB"
 	"beeDB/cli"
-	"beeDB/relation"
 	"fmt"
 	"log/slog"
 	"os"
+	"slices"
 	"time"
 
 	"github.com/lmittmann/tint"
@@ -55,21 +55,11 @@ func main() {
 	case "create-database":
 		cli.HandleCreateDB(args[1:])
 	case "create-relation":
-		if len(args) != 2 || args[1] == "" {
-			shared.UsageError(fmt.Errorf("usage: create-relation <path>"))
+		if len(args) != 3 || slices.Contains(args, "") {
+			shared.UsageError(fmt.Errorf("usage: create-relation <path> <command>"))
 			return
 		}
-		r := relation.Relation{
-			Name: "fycj",
-			Cols: []relation.Column{
-				{Name: "Sus", DataType: relation.TypeBool},
-				{Name: "bu", DataType: relation.TypeInteger},
-				{Name: "text", DataType: relation.TypeText},
-			},
-		}
-
-		//args: "[relation:ava;cells:{a:0}]"
-		if err := cli.HandleCreateRelation(args[1], r); err != nil {
+		if err := cli.HandleCreateRelation(args[1], args[2]); err != nil {
 			slog.Error("create relation failed", "err", err)
 			os.Exit(1)
 		}

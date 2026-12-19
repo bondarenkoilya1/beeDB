@@ -8,17 +8,22 @@ import (
 	"os"
 )
 
-func HandleCreateRelation(path string, r relation.Relation) error {
-	encoded, err := relation.Encode(r)
-	if err != nil {
-		return fmt.Errorf("create relation template: %w", err)
-	}
-
+func HandleCreateRelation(path, command string) error {
 	f, err := os.OpenFile(path, os.O_RDWR, 0)
 	if err != nil {
 		return fmt.Errorf("open file %q: %w", path, err)
 	}
 	defer f.Close()
+
+	r, err := relation.ParseCreateRelation(command)
+	if err != nil {
+		return fmt.Errorf("parse create relation command: %w", err)
+	}
+
+	encoded, err := relation.Encode(r)
+	if err != nil {
+		return fmt.Errorf("create relation template: %w", err)
+	}
 
 	// 1) страница под данные самой таблицы
 	dataPage, err := storage.AllocPage(f)
@@ -38,11 +43,6 @@ func HandleCreateRelation(path string, r relation.Relation) error {
 	// 2) описание таблицы в каталог
 	if err := catalog.AddRelation(f, encoded); err != nil {
 		return fmt.Errorf("add relation to catalog: %w", err)
-	}
-
-	_, err = relation.ParseCreateRelation("CREATE RELATION ava (age INTEGER, sex INTEGER, cars integer, cars integer);")
-	if err != nil {
-		return err
 	}
 
 	return nil
