@@ -40,7 +40,7 @@ func describeRelations(f *os.File) error {
 	fmt.Fprintln(w, "----\t----\t-------")
 
 	for _, r := range relations {
-		fmt.Fprintf(w, "%s\ttable\t%d\n", r.Name, len(r.Cols))
+		fmt.Fprintf(w, "%s\trelation\t%d\n", r.Name, len(r.Cols))
 	}
 
 	if err := w.Flush(); err != nil {

@@ -40,5 +40,10 @@ func HandleCreateRelation(path string, r relation.Relation) error {
 		return fmt.Errorf("add relation to catalog: %w", err)
 	}
 
+	_, err = relation.ParseCreateRelation("CREATE RELATION ava (age INTEGER, sex INTEGER, cars integer, cars integer);")
+	if err != nil {
+		return err
+	}
+
 	return nil
 }
