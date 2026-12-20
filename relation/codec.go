@@ -9,9 +9,7 @@ import (
 )
 
 var (
-	relationRegExp       = regexp.MustCompile(`^\[relation:([^;]+);cells:(.*?)]$`)
-	createRelationRegExp = regexp.MustCompile(`(?i)^CREATE RELATION ([a-z_][a-z0-9_]*) \(([^()]+)\);$`)
-	columnRegExp         = regexp.MustCompile(`(?i)^([a-z_][a-z0-9_]*) (INTEGER|TEXT|BOOL)$`) // exactly one
+	relationRegExp = regexp.MustCompile(`^\[relation:([^;]+);cells:(.*?)]$`)
 )
 
 // Encode transfer relation struct to byte slice
