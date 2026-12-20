@@ -8,12 +8,12 @@ import (
 
 var (
 	createRelationRegExp = regexp.MustCompile(`(?i)^CREATE RELATION ([a-z_][a-z0-9_]*) \(([^()]+)\);$`)
-	columnRegExp         = regexp.MustCompile(`(?i)^([a-z_][a-z0-9_]*) (INTEGER|TEXT|BOOL)$`) // exactly one
+	columnRegExp         = regexp.MustCompile(`(?i)^([a-z_][a-z0-9_]*)\s+([a-z]+)$`) // exactly one
 )
 
 func ParseCreateRelation(s string) (Relation, error) {
 	matches := createRelationRegExp.FindStringSubmatch(s)
-	if len(matches) < 3 {
+	if matches == nil {
 		return Relation{}, ErrInvalidSyntax
 	}
 
