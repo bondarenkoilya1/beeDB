@@ -5,12 +5,13 @@ import (
 	"fmt"
 	"regexp"
 	"strconv"
-	"strings"
 )
 
 var (
 	relationRegExp = regexp.MustCompile(`^\[relation:([^;]+);cells:(.*?)]$`)
 )
+
+const invalidNameChars = "{}:;[]"
 
 // Encode transfer relation struct to byte slice
 func Encode(r Relation) ([]byte, error) {
@@ -30,18 +31,18 @@ func Encode(r Relation) ([]byte, error) {
 }
 
 // Decode transfer string to relation struct
-func Decode(s string) (Relation, error) {
-	matches := relationRegExp.FindStringSubmatch(s)
+func Decode(b []byte) (Relation, error) {
+	matches := relationRegExp.FindSubmatch(b)
 	if len(matches) == 0 {
 		return Relation{}, fmt.Errorf("relation was not found")
 	}
 
-	if strings.ContainsAny(matches[1], "{}:;[]") {
+	if bytes.ContainsAny(matches[1], invalidNameChars) {
 		return Relation{}, fmt.Errorf("invalid relation name: %q", matches[1])
 	}
 
-	cols := strings.SplitAfter(matches[2], "}")
-	if cols[len(cols)-1] == "" {
+	cols := bytes.SplitAfter(matches[2], []byte("}"))
+	if len(cols[len(cols)-1]) == 0 {
 		cols = cols[:len(cols)-1]
 	}
 
@@ -50,25 +51,27 @@ func Decode(s string) (Relation, error) {
 	}
 
 	rel := Relation{
-		Name: matches[1],
+		Name: string(matches[1]),
 		Cols: make([]Column, 0, len(cols)),
 	}
 
 	for _, c := range cols {
-		mid := strings.LastIndex(c, ":")
-		if !strings.HasPrefix(c, "{") ||
-			!strings.HasSuffix(c, "}") ||
+		mid := bytes.LastIndexByte(c, ':')
+
+		if len(c) < 5 ||
+			c[0] != '{' ||
+			c[len(c)-1] != '}' ||
 			mid <= 1 ||
 			mid >= len(c)-2 {
 			return Relation{}, fmt.Errorf("invalid column: %q", c)
 		}
 
 		cName := c[1:mid]
-		if strings.ContainsAny(cName, "{}:;[]") {
+		if bytes.ContainsAny(cName, invalidNameChars) {
 			return Relation{}, fmt.Errorf("invalid column name: %q", cName)
 		}
 
-		cDataType, err := strconv.Atoi(c[mid+1 : len(c)-1])
+		cDataType, err := strconv.Atoi(string(c[mid+1 : len(c)-1]))
 		if err != nil {
 			return Relation{}, fmt.Errorf("convert data type to int: %w", err)
 		}
@@ -78,7 +81,7 @@ func Decode(s string) (Relation, error) {
 		}
 
 		rel.Cols = append(rel.Cols, Column{
-			Name:     cName,
+			Name:     string(cName),
 			DataType: DataType(cDataType),
 		})
 	}
