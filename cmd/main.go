@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
-	"slices"
 	"strings"
 	"time"
 
@@ -38,46 +37,41 @@ func main() {
 		shared.UsageError(shared.ErrInvalidArgumentCount)
 	}
 
-	// HERE WE NEVER GET FILE PATH
-	// noFile syntax: <command> <other>
-	noFileCommands := []string{"-h", "--help", "create-database"}
-	isNoFileCommand := slices.Contains(noFileCommands, args[0])
-	if isNoFileCommand {
-		parseNoFileCommand(args)
+	if handleNoFileCommand(args) {
 		return
 	}
 
-	// HERE WE 100% GET FILE PATH BECAUSE COMMAND IS FILE-ORIENTED
-	// fileSyntax: <path> <command> <other>
-	filepath := args[0]
-	args = args[1:]
+	if len(args) < 2 {
+		shared.UsageError(shared.ErrInvalidArgumentCount)
+		return
+	}
 
-	d, err := db.Open(filepath)
+	d, err := db.Open(args[0])
 	if err != nil {
-		shared.UsageError(fmt.Errorf("open db %s: %v", filepath, err))
+		shared.UsageError(fmt.Errorf("open db %s: %v", args[0], err))
 	}
 	defer d.Close()
 
-	parseFileCommand(d, args)
+	handleFileCommand(d, args[1:])
 }
 
-func parseNoFileCommand(args []string) {
+func handleNoFileCommand(args []string) bool {
 	switch args[0] {
 	case "-h", "--help":
 		if len(args) != 1 {
 			shared.UsageError(shared.ErrInvalidArgumentCount)
 		}
 		fmt.Print(shared.Man)
-		return
+		return true
 	case "create-database":
 		cli.HandleCreateDB(args[1:])
-	default:
-		shared.UsageError(fmt.Errorf("%w: %q", shared.ErrUnknownCommand, args[0]))
+		return true
 	}
+	return false
 }
 
 // We do not get our file within args. They start from <command> ...
-func parseFileCommand(d *db.Database, args []string) {
+func handleFileCommand(d *db.Database, args []string) {
 	if strings.HasPrefix(args[0], "CREATE RELATION") {
 		if len(args) != 1 {
 			shared.UsageError(fmt.Errorf("usage: create-relation <path> <command>"))
