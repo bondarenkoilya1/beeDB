@@ -20,8 +20,7 @@ func DescribeRelations(f *os.File) error {
 	}
 
 	if len(relations) == 0 {
-		fmt.Println("Did not find any relations.")
-		return nil
+		return fmt.Errorf("did not find any relations")
 	}
 
 	w := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)

@@ -70,7 +70,6 @@ func handleNoFileCommand(args []string) bool {
 	return false
 }
 
-// We do not get our file within args. They start from <command> ...
 func handleFileCommand(d *db.Database, args []string) {
 	if strings.HasPrefix(args[0], "CREATE RELATION") {
 		if len(args) != 1 {
