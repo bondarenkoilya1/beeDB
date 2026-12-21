@@ -10,9 +10,20 @@ import (
 	"unicode"
 )
 
+type Database struct {
+	File          *os.File
+	RelationNames map[string]struct{}
+}
+
 type PageID uint32
 
-const MaxPathLen = 4 * 1024 // 4 KiB
+const (
+	MaxPathLen = 4 * 1024 // 4 KiB
+	AppName    = "beeDB"
+)
+
+// IsProduction is a config part, but for now has no sense (only one variable)
+var IsProduction = os.Getenv("PRODUCTION") == "true"
 
 var (
 	ErrInvalidPath          = errors.New("invalid path")

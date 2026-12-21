@@ -8,18 +8,8 @@ import (
 	"text/tabwriter"
 )
 
-func HandleDescribeRelations(path string) error {
-	f, err := os.OpenFile(path, os.O_RDONLY, 0)
-	if err != nil {
-		return fmt.Errorf("open database file %q: %w", path, err)
-	}
-	defer f.Close()
-
-	return describeRelations(f)
-}
-
-// describeRelations prints the system catalog to stdout
-func describeRelations(f *os.File) error {
+// DescribeRelations prints the system catalog to stdout
+func DescribeRelations(f *os.File) error {
 	if f == nil {
 		return shared.ErrInvalidFile
 	}

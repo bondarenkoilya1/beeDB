@@ -1,23 +1,21 @@
 package cli
 
 import (
+	shared "beeDB"
 	"beeDB/catalog"
 	"beeDB/relation"
 	"beeDB/storage"
 	"fmt"
-	"os"
 )
 
-func HandleCreateRelation(path, command string) error {
-	f, err := os.OpenFile(path, os.O_RDWR, 0)
-	if err != nil {
-		return fmt.Errorf("open file %q: %w", path, err)
-	}
-	defer f.Close()
-
+func HandleCreateRelation(db *shared.Database, command string) error {
 	r, err := relation.ParseCreateRelation(command)
 	if err != nil {
 		return fmt.Errorf("parse create relation command: %w", err)
+	}
+
+	if _, exists := db.RelationNames[r.Name]; exists {
+		return fmt.Errorf("relation %s already exists", r.Name)
 	}
 
 	encoded, err := relation.Encode(r)
@@ -26,7 +24,7 @@ func HandleCreateRelation(path, command string) error {
 	}
 
 	// 1) страница под данные самой таблицы
-	dataPage, err := storage.AllocPage(f)
+	dataPage, err := storage.AllocPage(db.File)
 	if err != nil {
 		return fmt.Errorf("alloc data page: %w", err)
 	}
@@ -36,12 +34,12 @@ func HandleCreateRelation(path, command string) error {
 		NextPage: storage.InvalidPageNumber,
 	}
 	empty := make([]byte, storage.PayloadSize)
-	if err := storage.WritePage(f, dataPage, header, empty); err != nil {
+	if err := storage.WritePage(db.File, dataPage, header, empty); err != nil {
 		return fmt.Errorf("write data page %d: %w", dataPage, err)
 	}
 
 	// 2) описание таблицы в каталог
-	if err := catalog.AddRelation(f, encoded); err != nil {
+	if err := catalog.AddRelation(db.File, encoded); err != nil {
 		return fmt.Errorf("add relation to catalog: %w", err)
 	}
 

@@ -20,14 +20,8 @@ func WriteHeader(f *os.File) error {
 		return shared.ErrInvalidFile
 	}
 
-	appName := "beeDB"
-	//appName := os.Getenv("APP_NAME")
-	//if appName == "" {
-	//	return fmt.Errorf("APP_NAME variable is not specified inside .env file")
-	//}
-
 	buffer := make([]byte, HeaderSize)
-	copy(buffer[0:8], appName)
+	copy(buffer[0:8], shared.AppName)
 	binary.LittleEndian.PutUint32(buffer[8:12], PageSize)
 	binary.LittleEndian.PutUint32(buffer[12:16], 1)
 	binary.LittleEndian.PutUint32(buffer[16:20], 0)
