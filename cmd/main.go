@@ -2,8 +2,8 @@ package main
 
 import (
 	shared "beeDB"
-	"beeDB/catalog"
 	"beeDB/cli"
+	"beeDB/internal/db"
 	"fmt"
 	"log/slog"
 	"os"
@@ -51,32 +51,14 @@ func main() {
 	// fileSyntax: <path> <command> <other>
 	filepath := args[0]
 	args = args[1:]
-	f, err := os.OpenFile(filepath, os.O_RDWR, 0)
+
+	d, err := db.Open(filepath)
 	if err != nil {
-		shared.UsageError(fmt.Errorf("open file: %v", err))
+		shared.UsageError(fmt.Errorf("open db %s: %v", filepath, err))
 	}
-	defer f.Close()
+	defer d.Close()
 
-	relations, err := catalog.ListRelations(f)
-	if err != nil {
-		shared.UsageError(fmt.Errorf("list relations: %v", err))
-	}
-
-	db := &shared.Database{
-		File:          f,
-		RelationNames: make(map[string]struct{}, len(relations)),
-	}
-
-	for _, r := range relations {
-		if _, exists := db.RelationNames[r.Name]; exists {
-			shared.UsageError(fmt.Errorf("duplicate relation: %s, cannot open db %s", r.Name, f.Name()))
-			return
-		}
-
-		db.RelationNames[r.Name] = struct{}{}
-	}
-
-	parseFileCommand(db, args)
+	parseFileCommand(d, args)
 }
 
 func parseNoFileCommand(args []string) {
@@ -95,13 +77,13 @@ func parseNoFileCommand(args []string) {
 }
 
 // We do not get our file within args. They start from <command> ...
-func parseFileCommand(db *shared.Database, args []string) {
+func parseFileCommand(d *db.Database, args []string) {
 	if strings.HasPrefix(args[0], "CREATE RELATION") {
 		if len(args) != 1 {
 			shared.UsageError(fmt.Errorf("usage: create-relation <path> <command>"))
 			return
 		}
-		if err := cli.HandleCreateRelation(db, args[0]); err != nil {
+		if err := cli.HandleCreateRelation(d, args[0]); err != nil {
 			slog.Error("create relation failed", "err", err)
 			os.Exit(1)
 		}
@@ -114,7 +96,7 @@ func parseFileCommand(db *shared.Database, args []string) {
 			shared.UsageError(fmt.Errorf("usage: <db path> dt"))
 			return
 		}
-		if err := cli.DescribeRelations(db.File); err != nil {
+		if err := cli.DescribeRelations(d.File); err != nil {
 			slog.Error("describe relation failed", "err", err)
 			os.Exit(1)
 		}

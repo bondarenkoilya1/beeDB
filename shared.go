@@ -10,11 +10,6 @@ import (
 	"unicode"
 )
 
-type Database struct {
-	File          *os.File
-	RelationNames map[string]struct{}
-}
-
 type PageID uint32
 
 const (

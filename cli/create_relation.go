@@ -1,14 +1,14 @@
 package cli
 
 import (
-	shared "beeDB"
 	"beeDB/catalog"
+	"beeDB/internal/db"
 	"beeDB/relation"
 	"beeDB/storage"
 	"fmt"
 )
 
-func HandleCreateRelation(db *shared.Database, command string) error {
+func HandleCreateRelation(db *db.Database, command string) error {
 	r, err := relation.ParseCreateRelation(command)
 	if err != nil {
 		return fmt.Errorf("parse create relation command: %w", err)
