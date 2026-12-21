@@ -91,11 +91,18 @@ func handleFileCommand(d *db.Database, args []string) {
 			return
 		}
 		if err := cli.DescribeRelations(d.File); err != nil {
-			slog.Error("describe relation failed", "err", err)
+			slog.Error("describe relations failed", "err", err)
 			os.Exit(1)
 		}
 	case "d":
-
+		if len(args) != 2 {
+			shared.UsageError(fmt.Errorf("usage: <db path> d <relation name>"))
+			return
+		}
+		if err := cli.DescribeRelation(d.File, args[1]); err != nil {
+			slog.Error("describe relation failed", "err", err)
+			os.Exit(1)
+		}
 	default:
 		shared.UsageError(fmt.Errorf("%w: %q", shared.ErrUnknownCommand, args[0]))
 	}
