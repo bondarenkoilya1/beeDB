@@ -1,10 +1,10 @@
 package shared
 
 const Man = `NAME
-    rdbms – relational database management system
+    beeDB – relational database management system
 
 SYNOPSIS
-    rdbms <command> [arguments]
+    beeDB <command> [arguments]
 
 COMMANDS
     create-database <filepath>
@@ -33,9 +33,9 @@ OPTIONS
        Display this help message.
 
 EXAMPLES
-    rdbms create-database example
-    rdbms create-relation example.db "CREATE RELATION users (id INTEGER, name TEXT, active BOOL);"
-    rdbms dt example.db
+    beeDB create-database example
+    beeDB create-relation example.db "CREATE RELATION users (id INTEGER, name TEXT, active BOOL);"
+    beeDB dt example.db
 `
 
-const Brief = `rdbms --help`
+const Brief = `beeDB --help`
