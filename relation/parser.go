@@ -6,13 +6,38 @@ import (
 	"strings"
 )
 
-var (
-	createRelationRegExp = regexp.MustCompile(`(?i)^CREATE RELATION ([a-z_][a-z0-9_]*) \(([^()]+)\);$`)
-	columnRegExp         = regexp.MustCompile(`(?i)^([a-z_][a-z0-9_]*)\s+([a-z]+)$`) // exactly one
+const (
+	identifier      = `[a-z_][a-z0-9_]*`
+	identifierGroup = `(` + identifier + `)`
+	listGroup       = `\(([^)]+)\)`
+	wordGroup       = `([a-z]+)`
 )
 
+var (
+	createRelationRegExp = regexp.MustCompile(
+		`(?i)^CREATE\s+RELATION\s+` +
+			identifierGroup + `\s*` +
+			listGroup + `;$`,
+	)
+
+	columnRegExp = regexp.MustCompile(
+		`(?i)^` + identifierGroup + `\s+` + wordGroup + `$`,
+	)
+
+	insertRegExp = regexp.MustCompile(
+		`(?i)^INSERT\s+INTO\s+` +
+			identifierGroup + `\s*` +
+			listGroup + `\s+VALUES\s*` +
+			listGroup + `;$`,
+	)
+)
+
+//func ParseInsert(s string) error {
+//
+//}
+
 func ParseCreateRelation(s string) (Relation, error) {
-	matches := createRelationRegExp.FindStringSubmatch(s)
+	matches := createRelationRegExp.FindStringSubmatch(strings.TrimSpace(s))
 	if matches == nil {
 		return Relation{}, ErrInvalidSyntax
 	}
