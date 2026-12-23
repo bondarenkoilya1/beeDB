@@ -3,6 +3,7 @@ package relation
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -32,9 +33,54 @@ var (
 	)
 )
 
-//func ParseInsert(s string) error {
-//
-//}
+type Field struct {
+	Name  string
+	Value string
+}
+
+func ParseInsert(s string) error {
+	matches := insertRegExp.FindStringSubmatch(s)
+
+	relName := matches[1]
+	cols := strings.Split(matches[2], ",")
+	values := strings.Split(matches[3], ",")
+
+	if len(cols) != len(values) {
+		return fmt.Errorf("invalid relation of columns to values: %d vs %d", len(cols), len(values))
+	}
+
+	// todo: somehow i get this from r.Cols listing
+	order := strings.Split("name,age,sex", ",")
+	for i := range cols {
+		cols[i] = strings.TrimSpace(cols[i])
+		values[i] = strings.TrimSpace(values[i])
+	}
+
+	fields := make([]Field, len(order))
+
+	for newIdx, cName := range order {
+		prevIdx := slices.Index(cols, cName)
+		if prevIdx == -1 {
+			continue
+		}
+
+		fields[newIdx] = Field{cName, values[prevIdx]}
+	}
+
+	var sb strings.Builder
+	for _, f := range fields {
+		sb.WriteByte('[')
+		sb.WriteString(f.Value)
+		sb.WriteByte(']')
+	}
+
+	//tuple := `[` + cols[i] + `]` + `[` + values[i] + `]`
+	//sb.WriteString(tuple)
+	println(relName)
+	println(sb.String())
+
+	return nil
+}
 
 func ParseCreateRelation(s string) (Relation, error) {
 	matches := createRelationRegExp.FindStringSubmatch(strings.TrimSpace(s))
