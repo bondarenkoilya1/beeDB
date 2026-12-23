@@ -56,11 +56,11 @@ func AllocPage(f *os.File) (shared.PageID, error) {
 
 	count, err := GetPageCount(f)
 	if err != nil {
-		return 0, fmt.Errorf("alloc page: %w", err)
+		return 0, fmt.Errorf("get page count: %w", err)
 	}
 
 	if err := UpdatePageCount(f, count+1); err != nil {
-		return 0, fmt.Errorf("alloc page: %w", err)
+		return 0, fmt.Errorf("update page count: %w", err)
 	}
 
 	return shared.PageID(count), nil

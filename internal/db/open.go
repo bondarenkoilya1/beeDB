@@ -6,6 +6,8 @@ import (
 	"os"
 )
 
+// todo: maybe store relations in ram
+
 func Open(path string) (*Database, error) {
 	f, err := os.OpenFile(path, os.O_RDWR, 0)
 	if err != nil {

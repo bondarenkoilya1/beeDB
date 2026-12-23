@@ -13,8 +13,8 @@ var (
 
 const invalidNameChars = "{}:;[]"
 
-// Encode transfer relation struct to byte slice
-func Encode(r Relation) ([]byte, error) {
+// EncodeSchema transfer relation struct to byte slice
+func EncodeSchema(r Relation) ([]byte, error) {
 	if len(r.Cols) == 0 {
 		return nil, fmt.Errorf("invalid relation data")
 	}
@@ -30,8 +30,8 @@ func Encode(r Relation) ([]byte, error) {
 	return buffer.Bytes(), nil
 }
 
-// Decode transfer string to relation struct
-func Decode(b []byte) (Relation, error) {
+// DecodeSchema transfer string to relation struct
+func DecodeSchema(b []byte) (Relation, error) {
 	matches := relationRegExp.FindSubmatch(b)
 	if len(matches) == 0 {
 		return Relation{}, fmt.Errorf("relation was not found")
@@ -88,3 +88,14 @@ func Decode(b []byte) (Relation, error) {
 
 	return rel, nil
 }
+
+// EncodeData transfer relation struct columns to byte slice
+//func EncodeData(r Relation) ([]byte, error) {
+//	var buffer bytes.Buffer
+//
+//	for _, col := range r.Cols {
+//
+//	}
+//
+//	return nil, nil
+//}

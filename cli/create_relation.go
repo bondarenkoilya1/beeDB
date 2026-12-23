@@ -18,7 +18,7 @@ func HandleCreateRelation(db *db.Database, command string) error {
 		return fmt.Errorf("relation %s already exists", r.Name)
 	}
 
-	encoded, err := relation.Encode(r)
+	encoded, err := relation.EncodeSchema(r)
 	if err != nil {
 		return fmt.Errorf("create relation template: %w", err)
 	}
