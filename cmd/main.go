@@ -4,6 +4,7 @@ import (
 	shared "beeDB"
 	"beeDB/cli"
 	"beeDB/internal/db"
+	"beeDB/relation"
 	"fmt"
 	"log/slog"
 	"os"
@@ -28,6 +29,8 @@ read (psql: SELECT): should read all pages of specific relation: gather its data
 delete (psql: DELETE TABLE): should clear pages and remove data from cat
   - decide what to do with empty pages
 */
+
+// todo: drop database deletes file
 
 func main() {
 	initLogger(shared.IsProduction)
@@ -71,6 +74,27 @@ func handleNoFileCommand(args []string) bool {
 }
 
 func handleFileCommand(d *db.Database, args []string) {
+	if len(args) == 2 && args[0] == "a" && args[1] == "b" {
+		incoming, err := relation.ParseInsert(
+			"INSERT INTO ava (sex, age) VALUES (male, 21);",
+		)
+		if err != nil {
+			slog.Error("parse failed", "err", err)
+			return
+		}
+
+		fields, err := cli.Binder(d.File, incoming)
+		if err != nil {
+			slog.Error("bind failed", "err", err)
+			return
+		}
+
+		for _, field := range fields {
+			fmt.Printf("[%s]", field.Value)
+		}
+		return
+	}
+
 	if strings.HasPrefix(args[0], "CREATE RELATION") {
 		if len(args) != 1 {
 			shared.UsageError(fmt.Errorf("usage: create-relation <path> <command>"))
