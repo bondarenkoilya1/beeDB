@@ -4,7 +4,6 @@ import (
 	shared "beeDB"
 	"beeDB/cli"
 	"beeDB/internal/db"
-	"beeDB/relation"
 	"fmt"
 	"log/slog"
 	"os"
@@ -74,23 +73,14 @@ func handleNoFileCommand(args []string) bool {
 }
 
 func handleFileCommand(d *db.Database, args []string) {
-	if len(args) == 2 && args[0] == "a" && args[1] == "b" {
-		incoming, err := relation.ParseInsert(
-			"INSERT INTO ava (sex, age) VALUES (male, 21);",
-		)
-		if err != nil {
-			slog.Error("parse failed", "err", err)
+	if strings.HasPrefix(args[0], "INSERT INTO") {
+		if len(args) != 1 {
+			shared.UsageError(fmt.Errorf("usage: INSERT INTO <relation_name> <(column, column..)> VALUES <value, value..>"))
 			return
 		}
-
-		fields, err := cli.Binder(d.File, incoming)
-		if err != nil {
-			slog.Error("bind failed", "err", err)
-			return
-		}
-
-		for _, field := range fields {
-			fmt.Printf("[%s]", field.Value)
+		if err := cli.Insert(d, args[0]); err != nil {
+			slog.Error("insert to", "relation_name", args[0], "error", err)
+			os.Exit(1)
 		}
 		return
 	}
@@ -101,7 +91,7 @@ func handleFileCommand(d *db.Database, args []string) {
 			return
 		}
 		if err := cli.HandleCreateRelation(d, args[0]); err != nil {
-			slog.Error("create relation failed", "err", err)
+			slog.Error("create relation", "err", err)
 			os.Exit(1)
 		}
 		return
