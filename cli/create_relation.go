@@ -23,22 +23,13 @@ func HandleCreateRelation(db *db.Database, command string) error {
 		return fmt.Errorf("create relation template: %w", err)
 	}
 
-	// 1) страница под данные самой таблицы
-	dataPage, err := storage.AllocPage(db.File)
+	// 1) Allocate a data page.
+	_, err = storage.AllocPage(db.File, storage.PageData)
 	if err != nil {
 		return fmt.Errorf("alloc data page: %w", err)
 	}
 
-	header := storage.PageHeader{
-		Type:     storage.PageData,
-		NextPage: storage.InvalidPageNumber,
-	}
-	empty := make([]byte, storage.PayloadSize)
-	if err := storage.WritePage(db.File, dataPage, header, empty); err != nil {
-		return fmt.Errorf("write data page %d: %w", dataPage, err)
-	}
-
-	// 2) описание таблицы в каталог
+	// 2) Add the relation schema to the catalog.
 	if err := catalog.AddRelation(db.File, encoded); err != nil {
 		return fmt.Errorf("add relation to catalog: %w", err)
 	}
