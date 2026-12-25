@@ -3,13 +3,33 @@ package cli
 import (
 	shared "beeDB"
 	"beeDB/catalog"
+	"beeDB/internal/db"
 	"beeDB/relation"
 	"fmt"
 	"os"
 )
 
+func Insert(d *db.Database, command string) error {
+	incoming, err := relation.ParseInsert(command)
+	if err != nil {
+		return fmt.Errorf("parse insert command: %w", err)
+	}
+
+	fields, err := binder(d.File, incoming)
+	if err != nil {
+		return fmt.Errorf("bind: %w", err)
+	}
+
+	for _, field := range fields {
+		fmt.Fprintf(os.Stdout, "[%s]", field.Value)
+	}
+	fmt.Fprintf(os.Stdout, "\n")
+
+	return nil
+}
+
 // Binder completes semantic analysis
-func Binder(f *os.File, incoming relation.InsertParams) ([]relation.Field, error) {
+func binder(f *os.File, incoming relation.InsertParams) ([]relation.Field, error) {
 	if f == nil {
 		return nil, shared.ErrInvalidFile
 	}
