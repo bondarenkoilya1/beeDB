@@ -1,0 +1,39 @@
+(* beeDB SQL v1. One statement per parser call. Uppercase keywords are
+   case-insensitive. The lexer skips whitespace and comments between tokens.
+   create-database, d and dt are separate CLI commands. *)
+
+Query = Statement [ ";" ] EOF .
+Statement = CreateTable | DropTable | Insert | Select | Update | Delete .
+
+CreateTable = "CREATE" "TABLE" Ident "(" ColumnDef { "," ColumnDef } ")" .
+ColumnDef = Ident Ident .
+DropTable = "DROP" "TABLE" Ident .
+
+Insert = "INSERT" "INTO" Ident "(" Names ")" "VALUES" "(" Value { "," Value } ")" .
+Names = Ident { "," Ident } .
+(* Bare names such as Alex in existing INSERT scripts are handled by the binder. *)
+Value = Literal | ( "+" | "-" ) IntegerLiteral | Ident .
+
+Select = "SELECT" ( "*" | Names ) "FROM" Ident [ Where ] .
+Update = "UPDATE" Ident "SET" Assignment { "," Assignment } [ Where ] .
+Assignment = Ident "=" Expr .
+Delete = "DELETE" "FROM" Ident [ Where ] .
+Where = "WHERE" Expr .
+
+(* Fold repeated operators left to right. Prefix operators nest to the right.
+   Comparison permits one operator, so a < b < c is a syntax error. *)
+Expr = OrExpr .
+OrExpr = AndExpr { "OR" AndExpr } .
+AndExpr = NotExpr { "AND" NotExpr } .
+NotExpr = "NOT" NotExpr | Comparison .
+Comparison = Sum [ CompareOp Sum ] .
+CompareOp = "=" | "!=" | "<>" | "<" | "<=" | ">" | ">=" .
+Sum = Product { ( "+" | "-" ) Product } .
+Product = Unary { ( "*" | "/" | "%" ) Unary } .
+Unary = ( "+" | "-" ) Unary | Primary .
+Primary = Ident | Literal | "(" Expr ")" .
+Literal = IntegerLiteral | StringLiteral | "TRUE" | "FALSE" | "NULL" .
+
+(* Ident, IntegerLiteral, StringLiteral and EOF are terminals supplied by
+   internal/sql/lexer. The binder resolves column types (integer, text, bool),
+   checks names, duplicate columns, value counts and expression types. *)
