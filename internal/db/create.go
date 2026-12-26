@@ -30,7 +30,7 @@ func CreateDB(filepath string) error {
 		return err
 	}
 
-	if err := catalog.AddCatalogPage(f, 0, nil); err != nil {
+	if err := catalog.AddCatalogPage(f, storage.CatalogRootPage, nil); err != nil {
 		return fmt.Errorf("initialize catalog: %w", err)
 	}
 

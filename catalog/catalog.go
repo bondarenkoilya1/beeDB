@@ -10,7 +10,7 @@ import (
 	"regexp"
 )
 
-const rootPage shared.PageID = 0
+const rootPage = storage.CatalogRootPage
 
 var signatureRe = regexp.MustCompile(`\[relation:.+?;cells:.+?]`)
 

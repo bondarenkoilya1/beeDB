@@ -2,6 +2,7 @@ package db
 
 import (
 	"beeDB/catalog"
+	"beeDB/storage"
 	"fmt"
 	"os"
 )
@@ -12,6 +13,11 @@ func Open(path string) (*Database, error) {
 	f, err := os.OpenFile(path, os.O_RDWR, 0)
 	if err != nil {
 		return nil, fmt.Errorf("open file: %w", err)
+	}
+
+	if err := storage.ValidateHeader(f); err != nil {
+		f.Close()
+		return nil, fmt.Errorf("validate header: %w", err)
 	}
 
 	relations, err := catalog.ListRelations(f)
