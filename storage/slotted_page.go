@@ -1,7 +1,6 @@
 package storage
 
 import (
-	"beeDB/internal/bitmap"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -278,6 +277,42 @@ func (p *SlottedPage) Compact() error {
 	return nil
 }
 
+// liveBytes checks the original layout before moving any records. Each bit
+// represents one byte of the page. Mark up to 64 bytes at a time.
+func (p *SlottedPage) liveBytes(h PageHeader) (int, error) {
+	var used [(PageSize + 63) / 64]uint64
+	total := 0
+	for id := SlotID(0); id < SlotID(h.SlotCount); id++ {
+		slot, err := p.readSlot(id)
+		if err != nil {
+			return 0, err
+		}
+		if slot.Length == 0 {
+			continue
+		}
+		start := int(slot.Offset)
+		limit := start + int(slot.Length)
+		if start < int(h.FreeEnd) || limit > PageSize {
+			return 0, fmt.Errorf("%w %d: range [%d, %d) outside record area", ErrCorruptSlot, id, start, limit)
+		}
+		for pos := start; pos < limit; {
+			word := pos / 64
+			wordEnd := (word + 1) * 64
+			next := min(limit, wordEnd)
+			// Exclude bytes before pos and at or after next in this word.
+			mask := ^uint64(0) << (pos % 64)
+			mask &= ^uint64(0) >> (wordEnd - next)
+			if used[word]&mask != 0 {
+				return 0, fmt.Errorf("%w %d: overlapping record", ErrCorruptSlot, id)
+			}
+			used[word] |= mask
+			pos = next
+		}
+		total += int(slot.Length)
+	}
+	return total, nil
+}
+
 // packInto builds a separate page so moving one record cannot overwrite another.
 // A non-nil replacement takes the place of the old record during packing.
 // dst must be a fresh, zeroed page buffer.
@@ -286,7 +321,20 @@ func (p *SlottedPage) packInto(dst *SlottedPage, replaceID SlotID, replacement [
 		return err
 	}
 	h := p.Header()
-	used := bitmap.New(PageSize)
+	live, err := p.liveBytes(h)
+	if err != nil {
+		return err
+	}
+	if replacement != nil {
+		old, err := p.readSlot(replaceID)
+		if err != nil {
+			return err
+		}
+		if len(replacement) > PageSize-int(h.FreeStart)-live+int(old.Length) {
+			return ErrPageFull
+		}
+	}
+
 	end := PageSize
 	for id := SlotID(0); id < SlotID(h.SlotCount); id++ {
 		slot, err := p.readSlot(id)
@@ -297,22 +345,9 @@ func (p *SlottedPage) packInto(dst *SlottedPage, replaceID SlotID, replacement [
 			continue
 		}
 		start := int(slot.Offset)
-		limit := start + int(slot.Length)
-		if start < int(h.FreeEnd) || limit > PageSize {
-			return fmt.Errorf("%w %d: range [%d, %d) outside record area", ErrCorruptSlot, id, start, limit)
-		}
-		for i := start; i < limit; i++ {
-			if bitmap.IsSet(used, i) {
-				return fmt.Errorf("%w %d: overlap at byte %d", ErrCorruptSlot, id, i)
-			}
-			bitmap.Set(used, i)
-		}
-		record := p.data[start:limit]
+		record := p.data[start : start+int(slot.Length)]
 		if replacement != nil && id == replaceID {
 			record = replacement
-		}
-		if len(record) > end-int(h.FreeStart) {
-			return ErrPageFull
 		}
 		end -= len(record)
 		copy(dst.data[end:], record)

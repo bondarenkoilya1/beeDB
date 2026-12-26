@@ -138,3 +138,37 @@ func TestCompactRejectCorruption(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Exercise every bit position, including adjacent slots in the same word.
+func TestCompactSlotBoundaries(t *testing.T) {
+	for padding := 0; padding < 64; padding++ {
+		p := NewSlottedPage(PageData)
+		right := bytes.Repeat([]byte{1}, 64+padding)
+		left := bytes.Repeat([]byte{2}, 129)
+		a := mustInsert(t, p, right)
+		b := mustInsert(t, p, left)
+		if err := p.Compact(); err != nil {
+			t.Fatalf("padding %d: adjacent records rejected: %v", padding, err)
+		}
+		assertRecord(t, p, a, right)
+		assertRecord(t, p, b, left)
+
+		// Extend the left record one byte into its neighbor.
+		slot, err := p.readSlot(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		slot.Length++
+		p.writeSlot(b, slot)
+		before := bytes.Clone(p.Bytes())
+		if err := p.Compact(); !errors.Is(err, ErrCorruptSlot) {
+			t.Fatalf("padding %d: overlap: %v", padding, err)
+		}
+		if err := p.Update(a, make([]byte, PageSize)); !errors.Is(err, ErrCorruptSlot) {
+			t.Fatalf("padding %d: corruption masked by page full: %v", padding, err)
+		}
+		if !bytes.Equal(p.Bytes(), before) {
+			t.Fatalf("padding %d: damaged page modified", padding)
+		}
+	}
+}
