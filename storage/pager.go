@@ -64,6 +64,9 @@ func WriteSlottedPage(
 		return fmt.Errorf("nil page")
 	}
 
+	if err := validateSlottedPageHeader(page.Bytes()); err != nil {
+		return fmt.Errorf("write page %d: %w", id, err)
+	}
 	return WritePage(f, id, page.Bytes())
 }
 

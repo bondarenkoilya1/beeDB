@@ -24,23 +24,20 @@ type SlottedPage struct {
 	data []byte
 }
 
-func LoadSlottedPage(data []byte) (*SlottedPage, error) {
+func validateSlottedPageHeader(data []byte) error {
 	if len(data) != PageSize {
-		return nil, fmt.Errorf("invalid page size")
+		return fmt.Errorf("invalid page size: got %d, want %d", len(data), PageSize)
 	}
-
 	header, err := decodePageHeader(data[:PageHeaderSize])
 	if err != nil {
-		return nil, err
+		return err
 	}
+	return header.Validate()
+}
 
-	expectedStart := PageHeaderSize +
-		int(header.SlotCount)*SlotSize
-
-	if int(header.FreeStart) != expectedStart ||
-		header.FreeStart > header.FreeEnd ||
-		header.FreeEnd > PageSize {
-		return nil, fmt.Errorf("corrupted page header")
+func LoadSlottedPage(data []byte) (*SlottedPage, error) {
+	if err := validateSlottedPageHeader(data); err != nil {
+		return nil, err
 	}
 
 	buffer := make([]byte, PageSize)
@@ -70,7 +67,7 @@ func NewSlottedPage(pageType PageType) *SlottedPage {
 }
 
 func (p *SlottedPage) writeHeader(header PageHeader) {
-	copy(p.data[:PageHeaderSize], encodePageHeader(header))
+	encodePageHeader(p.data[:PageHeaderSize], header)
 }
 
 func (p *SlottedPage) Header() PageHeader {
@@ -184,5 +181,3 @@ func (p *SlottedPage) Delete(id SlotID) error {
 
 	return nil
 }
-
-// todo: write compact
