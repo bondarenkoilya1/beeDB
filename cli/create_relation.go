@@ -34,5 +34,6 @@ func HandleCreateRelation(db *db.Database, command string) error {
 		return fmt.Errorf("add relation to catalog: %w", err)
 	}
 
+	db.RelationNames[r.Name] = struct{}{}
 	return nil
 }

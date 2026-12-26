@@ -7,22 +7,28 @@ import (
 	"os"
 )
 
-// todo: maybe store relations in ram
-
 func Open(path string) (*Database, error) {
 	f, err := os.OpenFile(path, os.O_RDWR, 0)
 	if err != nil {
 		return nil, fmt.Errorf("open file: %w", err)
 	}
 
-	if err := storage.ValidateHeader(f); err != nil {
+	// Ownership passes to the caller only after the entire catalog has loaded.
+	d, err := loadDatabase(f)
+	if err != nil {
 		f.Close()
+		return nil, err
+	}
+	return d, nil
+}
+
+func loadDatabase(f *os.File) (*Database, error) {
+	if err := storage.ValidateHeader(f); err != nil {
 		return nil, fmt.Errorf("validate header: %w", err)
 	}
 
 	relations, err := catalog.ListRelations(f)
 	if err != nil {
-		f.Close()
 		return nil, fmt.Errorf("list relations: %w", err)
 	}
 
@@ -33,7 +39,6 @@ func Open(path string) (*Database, error) {
 
 	for _, r := range relations {
 		if _, exists := db.RelationNames[r.Name]; exists {
-			f.Close()
 			return nil, fmt.Errorf("duplicate relation: %s", r.Name)
 		}
 

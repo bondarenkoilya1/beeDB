@@ -4,15 +4,13 @@ import (
 	shared "beeDB"
 	"beeDB/relation"
 	"beeDB/storage"
+	"bytes"
 	"errors"
 	"fmt"
 	"os"
-	"regexp"
 )
 
 const rootPage = storage.CatalogRootPage
-
-var signatureRe = regexp.MustCompile(`\[relation:.+?;cells:.+?]`)
 
 func AddCatalogPage(f *os.File, page shared.PageID, b []byte) error {
 	var last shared.PageID
@@ -66,17 +64,19 @@ func ListRelations(f *os.File) ([]relation.Relation, error) {
 		return nil, fmt.Errorf("read catalog payload: %w", err)
 	}
 
-	signatures := signatureRe.FindAll(payload, -1)
-
-	relations := make([]relation.Relation, 0, len(signatures))
-
-	for _, s := range signatures {
-		r, err := relation.DecodeSchema(s)
-		if err != nil {
-			return nil, fmt.Errorf("decode relation %q: %w", s, err)
+	// Each schema ends with ']'. Consume every byte, including a damaged tail.
+	var relations []relation.Relation
+	for len(payload) > 0 {
+		end := bytes.IndexByte(payload, ']')
+		if end < 0 {
+			return nil, fmt.Errorf("%w: incomplete catalog record %d", shared.ErrInvalidFile, len(relations))
 		}
-
+		r, err := relation.DecodeSchema(payload[:end+1])
+		if err != nil {
+			return nil, fmt.Errorf("decode catalog record %d: %w", len(relations), err)
+		}
 		relations = append(relations, r)
+		payload = payload[end+1:]
 	}
 
 	return relations, nil
