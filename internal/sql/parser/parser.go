@@ -98,10 +98,14 @@ func (p *parser) syntaxError(message string) error {
 
 func (p *parser) parseStatement() (ast.Statement, error) {
 	switch p.current.Kind {
+	case token.Create:
+		return p.parseCreateTable()
+	case token.Insert:
+		return p.parseInsert()
 	case token.Drop:
 		return p.parseDropTable()
 	default:
-		return nil, p.expected("DROP")
+		return nil, p.expected("CREATE, DROP or INSERT")
 	}
 }
 
