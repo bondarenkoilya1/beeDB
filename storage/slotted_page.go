@@ -131,7 +131,7 @@ func (p *SlottedPage) Insert(record []byte) (SlotID, error) {
 	}
 	var buf [PageSize]byte
 	packed := SlottedPage{data: buf[:]}
-	if err := p.packInto(&packed); err != nil {
+	if err := p.packInto(&packed, 0, nil); err != nil {
 		return 0, err
 	}
 	if len(record) > packed.FreeSpace()-SlotSize {
@@ -203,11 +203,75 @@ func (p *SlottedPage) Delete(id SlotID) error {
 	return nil
 }
 
+// Update replaces a live record without changing its SlotID.
+// On error the original page is unchanged.
+func (p *SlottedPage) Update(id SlotID, record []byte) error {
+	if len(record) == 0 {
+		return ErrEmptyRecord
+	}
+	if err := validateSlottedPageHeader(p.data); err != nil {
+		return err
+	}
+	slot, err := p.readSlot(id)
+	if err != nil {
+		return err
+	}
+	if slot.Length == 0 {
+		return ErrRecordDeleted
+	}
+	if len(record) <= int(slot.Length) {
+		return p.replaceInPlace(id, slot, record)
+	}
+
+	var buf [PageSize]byte
+	packed := SlottedPage{data: buf[:]}
+	if err := p.packInto(&packed, id, record); err != nil {
+		return err
+	}
+	copy(p.data, packed.data)
+	return nil
+}
+
+func (p *SlottedPage) replaceInPlace(id SlotID, slot Slot, record []byte) error {
+	h := p.Header()
+	start := int(slot.Offset)
+	end := start + int(slot.Length)
+	if start < int(h.FreeEnd) || end > PageSize {
+		return fmt.Errorf("%w %d", ErrCorruptSlot, id)
+	}
+	// A corrupt neighbor must not share bytes with the record being overwritten.
+	for other := SlotID(0); other < SlotID(h.SlotCount); other++ {
+		if other == id {
+			continue
+		}
+		s, err := p.readSlot(other)
+		if err != nil {
+			return err
+		}
+		if s.Length != 0 && int(s.Offset) < end && int(s.Offset)+int(s.Length) > start {
+			return fmt.Errorf("%w %d: overlaps slot %d", ErrCorruptSlot, id, other)
+		}
+	}
+
+	// Keep the right edge fixed so a shrinking boundary record frees space immediately.
+	offset := end - len(record)
+	copy(p.data[offset:end], record)
+	clear(p.data[start:offset])
+	if offset != start {
+		p.writeSlot(id, Slot{Offset: uint16(offset), Length: uint16(len(record))})
+		if slot.Offset == h.FreeEnd {
+			h.FreeEnd = uint16(offset)
+			p.writeHeader(h)
+		}
+	}
+	return nil
+}
+
 // Compact packs live records against the end of the page, preserving all slot IDs.
 func (p *SlottedPage) Compact() error {
 	var buf [PageSize]byte
 	packed := SlottedPage{data: buf[:]}
-	if err := p.packInto(&packed); err != nil {
+	if err := p.packInto(&packed, 0, nil); err != nil {
 		return err
 	}
 	copy(p.data, packed.data)
@@ -215,8 +279,9 @@ func (p *SlottedPage) Compact() error {
 }
 
 // packInto builds a separate page so moving one record cannot overwrite another.
+// A non-nil replacement takes the place of the old record during packing.
 // dst must be a fresh, zeroed page buffer.
-func (p *SlottedPage) packInto(dst *SlottedPage) error {
+func (p *SlottedPage) packInto(dst *SlottedPage, replaceID SlotID, replacement []byte) error {
 	if err := validateSlottedPageHeader(p.data); err != nil {
 		return err
 	}
@@ -243,6 +308,9 @@ func (p *SlottedPage) packInto(dst *SlottedPage) error {
 			bitmap.Set(used, i)
 		}
 		record := p.data[start:limit]
+		if replacement != nil && id == replaceID {
+			record = replacement
+		}
 		if len(record) > end-int(h.FreeStart) {
 			return ErrPageFull
 		}
