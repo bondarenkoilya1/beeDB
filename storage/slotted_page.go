@@ -1,12 +1,14 @@
 package storage
 
 import (
+	"beeDB/internal/bitmap"
 	"encoding/binary"
 	"errors"
 	"fmt"
 )
 
 var (
+	ErrCorruptSlot   = errors.New("corrupted slot")
 	ErrPageFull      = errors.New("page is full")
 	ErrInvalidSlot   = errors.New("invalid slot")
 	ErrRecordDeleted = errors.New("record is deleted")
@@ -119,10 +121,29 @@ func (p *SlottedPage) Insert(record []byte) (SlotID, error) {
 		return 0, ErrEmptyRecord
 	}
 
-	if len(record) > p.FreeSpace()-SlotSize {
-		return 0, ErrPageFull
+	if len(record) <= p.FreeSpace()-SlotSize {
+		return p.insertRecord(record), nil
 	}
 
+	// Keep the original page intact if compaction cannot make enough room.
+	if len(record) > PageSize-int(p.Header().FreeStart)-SlotSize {
+		return 0, ErrPageFull
+	}
+	var buf [PageSize]byte
+	packed := SlottedPage{data: buf[:]}
+	if err := p.packInto(&packed); err != nil {
+		return 0, err
+	}
+	if len(record) > packed.FreeSpace()-SlotSize {
+		return 0, ErrPageFull
+	}
+	id := packed.insertRecord(record)
+	copy(p.data, packed.data)
+	return id, nil
+}
+
+// insertRecord requires enough contiguous space for the record and its slot.
+func (p *SlottedPage) insertRecord(record []byte) SlotID {
 	header := p.Header()
 
 	id := SlotID(header.SlotCount)
@@ -141,7 +162,7 @@ func (p *SlottedPage) Insert(record []byte) (SlotID, error) {
 
 	p.writeHeader(header)
 
-	return id, nil
+	return id
 }
 
 func (p *SlottedPage) Read(id SlotID) ([]byte, error) {
@@ -158,7 +179,7 @@ func (p *SlottedPage) Read(id SlotID) ([]byte, error) {
 	end := start + int(slot.Length)
 
 	if start < int(p.Header().FreeEnd) || end > PageSize {
-		return nil, fmt.Errorf("corrupted slot %d", id)
+		return nil, fmt.Errorf("%w %d", ErrCorruptSlot, id)
 	}
 
 	record := make([]byte, slot.Length)
@@ -179,5 +200,57 @@ func (p *SlottedPage) Delete(id SlotID) error {
 
 	p.writeSlot(id, Slot{})
 
+	return nil
+}
+
+// Compact packs live records against the end of the page, preserving all slot IDs.
+func (p *SlottedPage) Compact() error {
+	var buf [PageSize]byte
+	packed := SlottedPage{data: buf[:]}
+	if err := p.packInto(&packed); err != nil {
+		return err
+	}
+	copy(p.data, packed.data)
+	return nil
+}
+
+// packInto builds a separate page so moving one record cannot overwrite another.
+// dst must be a fresh, zeroed page buffer.
+func (p *SlottedPage) packInto(dst *SlottedPage) error {
+	if err := validateSlottedPageHeader(p.data); err != nil {
+		return err
+	}
+	h := p.Header()
+	used := bitmap.New(PageSize)
+	end := PageSize
+	for id := SlotID(0); id < SlotID(h.SlotCount); id++ {
+		slot, err := p.readSlot(id)
+		if err != nil {
+			return err
+		}
+		if slot.Length == 0 {
+			continue
+		}
+		start := int(slot.Offset)
+		limit := start + int(slot.Length)
+		if start < int(h.FreeEnd) || limit > PageSize {
+			return fmt.Errorf("%w %d: range [%d, %d) outside record area", ErrCorruptSlot, id, start, limit)
+		}
+		for i := start; i < limit; i++ {
+			if bitmap.IsSet(used, i) {
+				return fmt.Errorf("%w %d: overlap at byte %d", ErrCorruptSlot, id, i)
+			}
+			bitmap.Set(used, i)
+		}
+		record := p.data[start:limit]
+		if len(record) > end-int(h.FreeStart) {
+			return ErrPageFull
+		}
+		end -= len(record)
+		copy(dst.data[end:], record)
+		dst.writeSlot(id, Slot{Offset: uint16(end), Length: uint16(len(record))})
+	}
+	h.FreeEnd = uint16(end)
+	dst.writeHeader(h)
 	return nil
 }
