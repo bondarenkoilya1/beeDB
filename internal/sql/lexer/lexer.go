@@ -2,6 +2,7 @@
 package lexer
 
 import (
+	"strings"
 	"unicode/utf8"
 
 	"beeDB/internal/sql/token"
@@ -29,23 +30,126 @@ func (l *Lexer) advance() {
 	l.pos++
 }
 
-// Next skips whitespace and classifies a complete unquoted word.
-func (l *Lexer) Next() token.Token {
-	l.skipWhitespace()
-	start := l.pos
-	if start == len(l.source) {
-		return token.Token{Kind: token.EOF, Start: start, End: start}
+// match consumes the next byte only if it matches c.
+func (l *Lexer) match(c byte) bool {
+	if l.pos == len(l.source) || l.peek() != c {
+		return false
 	}
-	if isIdentStart(l.peek()) {
-		l.advance()
+	l.advance()
+	return true
+}
+
+// Next skips whitespace and comments, then returns one token.
+// Repeated calls at EOF are stable.
+func (l *Lexer) Next() token.Token {
+	for {
+		l.skipWhitespace()
+		start := l.pos
+		if start == len(l.source) {
+			return token.Token{Kind: token.EOF, Start: start, End: start}
+		}
+
+		kind := l.scanToken()
+		if kind == token.Comment {
+			continue
+		}
+		return token.Token{Kind: kind, Start: start, End: l.pos}
+	}
+}
+
+func (l *Lexer) scanToken() token.Kind {
+	start := l.pos
+	c := l.peek()
+	l.advance()
+	switch c {
+	case '(':
+		return token.LParen
+	case ')':
+		return token.RParen
+	case ';':
+		return token.Semicolon
+	case ',':
+		return token.Comma
+	case '*':
+		return token.Asterisk
+	case '+':
+		return token.Plus
+	case '%':
+		return token.Percent
+	case '=':
+		return token.Eq
+	case '<':
+		if l.match('=') {
+			return token.LTE
+		}
+		if l.match('>') {
+			return token.NotEq
+		}
+		return token.LT
+	case '>':
+		if l.match('=') {
+			return token.GTE
+		}
+		return token.GT
+	case '!':
+		if l.match('=') {
+			return token.NotEq
+		}
+		return token.Illegal
+	case '-':
+		if !l.match('-') {
+			return token.Minus
+		}
+		for l.pos < len(l.source) && l.peek() != '\n' && l.peek() != '\r' {
+			l.advance()
+		}
+		return token.Comment
+	case '/':
+		if !l.match('*') {
+			return token.Slash
+		}
+		end := strings.Index(l.source[l.pos:], "*/")
+		if end < 0 {
+			l.pos = len(l.source)
+			return token.Illegal
+		}
+		l.pos += end + 2
+		return token.Comment
+	case '\'':
+		return l.scanString()
+	}
+
+	if isDigit(c) {
+		for isDigit(l.peek()) {
+			l.advance()
+		}
+		return token.IntegerLiteral
+	}
+	if isIdentStart(c) {
 		for isIdentPart(l.peek()) {
 			l.advance()
 		}
-		return token.Token{Kind: token.Lookup(l.source[start:l.pos]), Start: start, End: l.pos}
+		return token.Lookup(l.source[start:l.pos])
 	}
+
 	_, width := utf8.DecodeRuneInString(l.source[start:])
-	l.pos += width
-	return token.Token{Kind: token.Illegal, Start: start, End: l.pos}
+	l.pos = start + width
+	return token.Illegal
+}
+
+// The opening quote has already been consumed. Two quotes inside a
+// literal represent one quote in its value. Keep the original spelling.
+func (l *Lexer) scanString() token.Kind {
+	for l.pos < len(l.source) {
+		if !l.match('\'') {
+			l.advance()
+			continue
+		}
+		if !l.match('\'') {
+			return token.StringLiteral
+		}
+	}
+	return token.Illegal
 }
 
 func isDigit(c byte) bool {
