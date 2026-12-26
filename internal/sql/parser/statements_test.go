@@ -39,6 +39,31 @@ func TestSelectColumns(t *testing.T) {
 	}
 }
 
+func TestUpdateAssignments(t *testing.T) {
+	const sql = "UPDATE users SET name='Ира, O''Neil', active=false, adult=age>=18 WHERE id=-2;"
+	stmt, err := parser.Parse(sql)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, ok := stmt.(*ast.Update)
+	if !ok || u.Table.Name != "users" || len(u.Assignments) != 3 || sql[u.Start:u.End] != strings.TrimSuffix(sql, ";") {
+		t.Fatalf("update: %+v", stmt)
+	}
+	for i, tt := range []struct{ name, value string }{
+		{"name", "'Ира, O''Neil'"}, {"active", "false"}, {"adult", "age>=18"},
+	} {
+		a := u.Assignments[i]
+		span := a.Value.Bounds()
+		if a.Column.Name != tt.name || sql[span.Start:span.End] != tt.value {
+			t.Fatalf("assignment %d: %+v", i, a)
+		}
+	}
+	filter, ok := u.Where.(*ast.BinaryExpr)
+	if !ok || filter.Op.Kind != token.Eq || sql[filter.Start:filter.End] != "id=-2" {
+		t.Fatalf("where: %+v", u.Where)
+	}
+}
+
 func TestDeleteComparisons(t *testing.T) {
 	for op, kind := range map[string]token.Kind{"=": token.Eq, "<>": token.NotEq, "!=": token.NotEq, "<": token.LT, "<=": token.LTE, ">": token.GT, ">=": token.GTE} {
 		sql := "delete from users where a" + op + "b"
@@ -131,16 +156,5 @@ func TestStatementLexicalError(t *testing.T) {
 		if stmt != nil || !errors.As(err, &lex) {
 			t.Fatalf("%q: got %T, %v", sql, stmt, err)
 		}
-	}
-}
-
-func TestUpdateAssignments(t *testing.T) {
-	stmt, err := parser.Parse("UPDATE t SET x=1, active=false WHERE id=5")
-	if err != nil {
-		t.Fatal(err)
-	}
-	u := stmt.(*ast.Update)
-	if len(u.Assignments) != 2 || u.Assignments[1].Column.Name != "active" || u.Where == nil {
-		t.Fatalf("invalid update: %+v", u)
 	}
 }

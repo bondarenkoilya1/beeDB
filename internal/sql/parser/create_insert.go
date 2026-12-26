@@ -128,14 +128,3 @@ func (p *parser) parseLiteral() *ast.Literal {
 		Raw:  p.source[t.Start:t.End],
 	}
 }
-
-func (p *parser) parseAtom() (ast.Expr, error) {
-	switch p.current.Kind {
-	case token.Ident:
-		return p.parseIdent()
-	case token.IntegerLiteral, token.StringLiteral, token.True, token.False, token.Null:
-		return p.parseLiteral(), nil
-	default:
-		return nil, p.expected("value")
-	}
-}

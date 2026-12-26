@@ -115,32 +115,3 @@ func (p *parser) parseWhere(end int) (ast.Expr, int, error) {
 	}
 	return expr, expr.Bounds().End, nil
 }
-
-// Initially support one comparison between values in WHERE and SET.
-func (p *parser) parseExpr() (ast.Expr, error) {
-	left, err := p.parseValue()
-	if err != nil {
-		return nil, err
-	}
-	switch p.current.Kind {
-	case token.Eq, token.NotEq, token.LT, token.LTE, token.GT, token.GTE:
-		op := p.current
-		p.advance()
-		right, err := p.parseValue()
-		if err != nil {
-			return nil, err
-		}
-		return binaryExpr(left, op, right), nil
-	default:
-		return left, nil
-	}
-}
-
-func binaryExpr(left ast.Expr, op token.Token, right ast.Expr) *ast.BinaryExpr {
-	return &ast.BinaryExpr{
-		Span:  ast.Span{Start: left.Bounds().Start, End: right.Bounds().End},
-		Left:  left,
-		Op:    op,
-		Right: right,
-	}
-}
