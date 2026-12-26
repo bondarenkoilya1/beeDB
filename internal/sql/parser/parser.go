@@ -102,10 +102,16 @@ func (p *parser) parseStatement() (ast.Statement, error) {
 		return p.parseCreateTable()
 	case token.Insert:
 		return p.parseInsert()
+	case token.Select:
+		return p.parseSelect()
+	case token.Update:
+		return p.parseUpdate()
+	case token.Delete:
+		return p.parseDelete()
 	case token.Drop:
 		return p.parseDropTable()
 	default:
-		return nil, p.expected("CREATE, DROP or INSERT")
+		return nil, p.expected("CREATE, DROP, INSERT, SELECT, UPDATE or DELETE")
 	}
 }
 

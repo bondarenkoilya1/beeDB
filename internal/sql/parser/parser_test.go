@@ -57,8 +57,8 @@ func TestSyntaxError(t *testing.T) {
 		offset  int
 		message string
 	}{
-		{"", 0, "expected CREATE, DROP or INSERT, got end of input"},
-		{"-- hello", 8, "expected CREATE, DROP or INSERT, got end of input"},
+		{"", 0, "expected CREATE, DROP, INSERT, SELECT, UPDATE or DELETE, got end of input"},
+		{"-- hello", 8, "expected CREATE, DROP, INSERT, SELECT, UPDATE or DELETE, got end of input"},
 		{"CREATE VIEW x (id integer)", 7, "expected TABLE, got \"VIEW\""},
 		{"DROP VIEW x", 5, "expected TABLE, got \"VIEW\""},
 		{"DROP users", 5, "expected TABLE, got \"users\""},
