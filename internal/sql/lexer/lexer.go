@@ -11,6 +11,7 @@ import (
 type Lexer struct {
 	source string
 	pos    int // Byte offset of the first unread character.
+	err    *Error
 }
 
 func New(source string) *Lexer {
@@ -52,6 +53,9 @@ func (l *Lexer) Next() token.Token {
 		kind := l.scanToken()
 		if kind == token.Comment {
 			continue
+		}
+		if kind == token.Illegal && l.err == nil {
+			l.err = scanError(l.source, start)
 		}
 		return token.Token{Kind: kind, Start: start, End: l.pos}
 	}
