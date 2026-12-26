@@ -9,28 +9,28 @@ import (
 	"text/tabwriter"
 )
 
-func DescribeRelation(f *os.File, name string) error {
+func DescribeTable(f *os.File, name string) error {
 	if f == nil {
 		return shared.ErrInvalidFile
 	}
 
-	relations, err := catalog.ListRelations(f)
+	tables, err := catalog.ListTables(f)
 	if err != nil {
-		return fmt.Errorf("list relations: %w", err)
+		return fmt.Errorf("list tables: %w", err)
 	}
 
 	name = strings.ToLower(strings.TrimSpace(name))
 	idx := -1
-	for i, relation := range relations {
-		if relation.Name == name {
+	for i, table := range tables {
+		if table.Name == name {
 			idx = i
 			break
 		}
 	}
 	if idx == -1 {
-		return fmt.Errorf("did not find any relation named %q", name)
+		return fmt.Errorf("did not find any table named %q", name)
 	}
-	found := relations[idx]
+	found := tables[idx]
 
 	fmt.Printf("Table %q\n", found.Name)
 
@@ -42,7 +42,7 @@ func DescribeRelation(f *os.File, name string) error {
 	}
 
 	if err := w.Flush(); err != nil {
-		return fmt.Errorf("print relation %q: %w", found.Name, err)
+		return fmt.Errorf("print table %q: %w", found.Name, err)
 	}
 
 	return nil

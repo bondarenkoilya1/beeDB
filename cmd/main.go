@@ -4,32 +4,15 @@ import (
 	shared "beeDB"
 	"beeDB/cli"
 	"beeDB/internal/db"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
-	"strings"
 	"time"
 
 	"github.com/lmittmann/tint"
 	slogctx "github.com/veqryn/slog-context"
 )
-
-/*
-	CRUD of create_relation
-
-create (psql: CREATE TABLE): should add complete relation to the file and write its short version to the catalog
-  - write relation list numbers to the catalog
-
-update (psql: ALTER): should edit at two places as well
-  - edit relation list numbers at catalog
-
-read (psql: SELECT): should read all pages of specific relation: gather its data and log it
-
-delete (psql: DELETE TABLE): should clear pages and remove data from cat
-  - decide what to do with empty pages
-*/
-
-// todo: drop database deletes file
 
 func main() {
 	initLogger(shared.IsProduction)
@@ -52,9 +35,14 @@ func main() {
 	if err != nil {
 		shared.UsageError(fmt.Errorf("open db %s: %v", args[0], err))
 	}
-	defer d.Close()
-
-	handleFileCommand(d, args[1:])
+	err = handleFileCommand(d, args[1:])
+	if closeErr := d.Close(); closeErr != nil {
+		err = errors.Join(err, closeErr)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 }
 
 func handleNoFileCommand(args []string) bool {
@@ -72,52 +60,23 @@ func handleNoFileCommand(args []string) bool {
 	return false
 }
 
-func handleFileCommand(d *db.Database, args []string) {
-	if strings.HasPrefix(args[0], "INSERT INTO") {
-		if len(args) != 1 {
-			shared.UsageError(fmt.Errorf("usage: INSERT INTO <relation_name> <(column, column..)> VALUES <value, value..>"))
-			return
-		}
-		if err := cli.Insert(d, args[0]); err != nil {
-			slog.Error("insert to", "relation_name", args[0], "error", err)
-			os.Exit(1)
-		}
-		return
-	}
-
-	if strings.HasPrefix(args[0], "CREATE RELATION") {
-		if len(args) != 1 {
-			shared.UsageError(fmt.Errorf("usage: create-relation <path> <command>"))
-			return
-		}
-		if err := cli.HandleCreateRelation(d, args[0]); err != nil {
-			slog.Error("create relation", "err", err)
-			os.Exit(1)
-		}
-		return
-	}
-
+func handleFileCommand(d *db.Database, args []string) error {
 	switch args[0] {
 	case "dt":
 		if len(args) != 2 {
-			shared.UsageError(fmt.Errorf("usage: <db path> d <relation name>"))
-			return
+			return fmt.Errorf("usage: beeDB <db path> dt <table name>")
 		}
-		if err := cli.DescribeRelation(d.File, args[1]); err != nil {
-			slog.Error("describe relation failed", "err", err)
-			os.Exit(1)
-		}
+		return cli.DescribeTable(d.File, args[1])
 	case "d":
 		if len(args) != 1 {
-			shared.UsageError(fmt.Errorf("usage: <db path> dt"))
-			return
+			return fmt.Errorf("usage: beeDB <db path> d")
 		}
-		if err := cli.DescribeRelations(d.File); err != nil {
-			slog.Error("describe relations failed", "err", err)
-			os.Exit(1)
-		}
+		return cli.DescribeTables(d.File)
 	default:
-		shared.UsageError(fmt.Errorf("%w: %q", shared.ErrUnknownCommand, args[0]))
+		if len(args) != 1 {
+			return fmt.Errorf("usage: beeDB <db path> \"<SQL statement>\"")
+		}
+		return cli.ExecuteSQL(d, args[0])
 	}
 }
 

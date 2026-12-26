@@ -19,7 +19,7 @@ cd "$ROOT/cmd"
 BIN="$(mktemp)"
 trap 'rm -f "$BIN"' EXIT
 
-go build -o "$BIN" main.go
+go build -o "$BIN" .
 
 while IFS= read -r line || [[ -n "$line" ]]; do
     [[ -z "$line" || "$line" == --* ]] && continue
@@ -36,8 +36,8 @@ while IFS= read -r line || [[ -n "$line" ]]; do
             DB="$name"
             ;;
         "dt "*)
-            relation="${line#dt }"
-            "$BIN" "$DB.db" dt "$relation"
+            table="${line#dt }"
+            "$BIN" "$DB.db" dt "$table"
             ;;
         *)
             "$BIN" "$DB.db" "$line"

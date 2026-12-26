@@ -1,7 +1,7 @@
 CREATE DATABASE testdb;
 
-CREATE RELATION users (name text, age integer, active bool);
-CREATE RELATION products (name text, price integer);
+CREATE TABLE users (name text, age integer, active bool);
+CREATE TABLE products (name text, price integer);
 
 d
 dt users

@@ -27,22 +27,22 @@ func loadDatabase(f *os.File) (*Database, error) {
 		return nil, fmt.Errorf("validate header: %w", err)
 	}
 
-	relations, err := catalog.ListRelations(f)
+	tables, err := catalog.ListTables(f)
 	if err != nil {
-		return nil, fmt.Errorf("list relations: %w", err)
+		return nil, fmt.Errorf("list tables: %w", err)
 	}
 
 	db := &Database{
-		File:          f,
-		RelationNames: make(map[string]struct{}, len(relations)),
+		File:       f,
+		TableNames: make(map[string]struct{}, len(tables)),
 	}
 
-	for _, r := range relations {
-		if _, exists := db.RelationNames[r.Name]; exists {
-			return nil, fmt.Errorf("duplicate relation: %s", r.Name)
+	for _, r := range tables {
+		if _, exists := db.TableNames[r.Name]; exists {
+			return nil, fmt.Errorf("duplicate table: %s", r.Name)
 		}
 
-		db.RelationNames[r.Name] = struct{}{}
+		db.TableNames[r.Name] = struct{}{}
 	}
 
 	return db, nil

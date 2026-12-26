@@ -1,41 +1,42 @@
 package shared
 
 const Man = `NAME
-    beeDB – relational database management system
+    beeDB – SQL database engine
 
 SYNOPSIS
-    beeDB <command> [arguments]
+    beeDB create-database <path>
+    beeDB <file.db> "<SQL statement>"
+    beeDB <file.db> d
+    beeDB <file.db> dt <table>
 
 COMMANDS
-    create-database <filepath>
-       Create a new database file.
-       Append the .db suffix if missing.
+    create-database creates a new file, adding .db if missing.
+    d lists tables. dt shows the columns of one table.
 
-    create-relation <filepath> <statement>
-       Create a relation in an existing database.
-       The statement must be a single argument, so quote it
-       in the shell (parentheses and ; are special characters).
+SQL
+    CREATE TABLE name (column type, ...)
+        Supported types are INTEGER, TEXT and BOOL.
+        Names and keywords are case-insensitive. Use ASCII letters,
+        digits and underscores. The first character cannot be a digit.
+        Column names must be unique.
 
-       Syntax:
-          CREATE RELATION <name> (<column> <type>, ...);
+    INSERT INTO name (column, ...) VALUES (value, ...)
+        Checks one row and prints its values in schema order.
+        Row persistence is not implemented yet.
+        Use single quotes for text and double an embedded apostrophe.
 
-       Supported types: INTEGER, TEXT, BOOL.
-       Keywords, names and types are case-insensitive.
-       Names must start with a letter or _ and contain only
-       letters, digits and _. Column names must be unique.
-
-    dt <filepath>
-       List all relations with their names,
-       types and column counts.
+    Quote the entire statement as one argument. The final semicolon is optional.
+    SELECT, UPDATE, DELETE and DROP TABLE currently support parsing only.
 
 OPTIONS
-    -h, --help
-       Display this help message.
+    -h, --help    Display this help message.
 
 EXAMPLES
     beeDB create-database example
-    beeDB create-relation example.db "CREATE RELATION users (id INTEGER, name TEXT, active BOOL);"
-    beeDB dt example.db
+    beeDB example.db "CREATE TABLE users (id INTEGER, name TEXT, active BOOL);"
+    beeDB example.db "INSERT INTO users (id, name, active) VALUES (1, 'Alex', true);"
+    beeDB example.db d
+    beeDB example.db dt users
 `
 
 const Brief = `beeDB --help`

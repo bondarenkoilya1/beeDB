@@ -2,8 +2,8 @@ package catalog
 
 import (
 	shared "beeDB"
-	"beeDB/relation"
 	"beeDB/storage"
+	"beeDB/table"
 	"bytes"
 	"errors"
 	"fmt"
@@ -48,8 +48,8 @@ func AddCatalogPage(f *os.File, page shared.PageID, b []byte) error {
 	return nil
 }
 
-// ListRelations reads the whole system catalog chain.
-func ListRelations(f *os.File) ([]relation.Relation, error) {
+// ListTables reads the whole system catalog chain.
+func ListTables(f *os.File) ([]table.Table, error) {
 	if f == nil {
 		return nil, shared.ErrInvalidFile
 	}
@@ -65,21 +65,21 @@ func ListRelations(f *os.File) ([]relation.Relation, error) {
 	}
 
 	// Each schema ends with ']'. Consume every byte, including a damaged tail.
-	var relations []relation.Relation
+	var tables []table.Table
 	for len(payload) > 0 {
 		end := bytes.IndexByte(payload, ']')
 		if end < 0 {
-			return nil, fmt.Errorf("%w: incomplete catalog record %d", shared.ErrInvalidFile, len(relations))
+			return nil, fmt.Errorf("%w: incomplete catalog record %d", shared.ErrInvalidFile, len(tables))
 		}
-		r, err := relation.DecodeSchema(payload[:end+1])
+		r, err := table.DecodeSchema(payload[:end+1])
 		if err != nil {
-			return nil, fmt.Errorf("decode catalog record %d: %w", len(relations), err)
+			return nil, fmt.Errorf("decode catalog record %d: %w", len(tables), err)
 		}
-		relations = append(relations, r)
+		tables = append(tables, r)
 		payload = payload[end+1:]
 	}
 
-	return relations, nil
+	return tables, nil
 }
 
 // readPayload concatenates records in page and slot order.
@@ -115,13 +115,13 @@ func readPayload(f *os.File, pages []shared.PageID) ([]byte, error) {
 	return payload, nil
 }
 
-func AddRelation(f *os.File, s []byte) error {
+func AddTable(f *os.File, s []byte) error {
 	if f == nil {
 		return shared.ErrInvalidFile
 	}
 
 	if len(s) == 0 {
-		return fmt.Errorf("add relation: empty record")
+		return fmt.Errorf("add table: empty record")
 	}
 
 	if len(s) > storage.PageSize-storage.PageHeaderSize-storage.SlotSize {
@@ -145,7 +145,7 @@ func AddRelation(f *os.File, s []byte) error {
 	}
 
 	if !errors.Is(err, storage.ErrPageFull) {
-		return fmt.Errorf("insert relation: %w", err)
+		return fmt.Errorf("insert table: %w", err)
 	}
 
 	id, err := storage.AllocPage(f, storage.PageCatalog)

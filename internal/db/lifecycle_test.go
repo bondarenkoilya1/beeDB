@@ -48,15 +48,15 @@ func snapshot(t *testing.T, path string) []byte {
 func TestDatabaseLifecycle(t *testing.T) {
 	path := createDatabase(t)
 	d := openDatabase(t, path)
-	if len(d.RelationNames) != 0 {
+	if len(d.TableNames) != 0 {
 		t.Fatal("expected empty catalog")
 	}
-	const command = "CREATE RELATION users (id integer, name text);"
-	if err := cli.HandleCreateRelation(d, command); err != nil {
+	const command = "CREATE TABLE users (id integer, name text);"
+	if err := cli.ExecuteSQL(d, command); err != nil {
 		t.Fatal(err)
 	}
 	before := snapshot(t, path)
-	if err := cli.HandleCreateRelation(d, command); err == nil {
+	if err := cli.ExecuteSQL(d, command); err == nil {
 		t.Fatal("accepted duplicate in same session")
 	}
 	if err := d.Close(); err != nil {
@@ -72,10 +72,10 @@ func TestDatabaseLifecycle(t *testing.T) {
 		t.Fatalf("create existing: %v", err)
 	}
 	reopened := openDatabase(t, path)
-	if _, ok := reopened.RelationNames["users"]; !ok {
+	if _, ok := reopened.TableNames["users"]; !ok {
 		t.Fatal("missing users after reopen")
 	}
-	if err := cli.HandleCreateRelation(reopened, command); err == nil {
+	if err := cli.ExecuteSQL(reopened, command); err == nil {
 		t.Fatal("accepted duplicate after reopen")
 	}
 	if !bytes.Equal(before, snapshot(t, path)) {
@@ -98,15 +98,15 @@ func TestMissingDatabase(t *testing.T) {
 }
 
 func TestOpenBadCatalog(t *testing.T) {
-	const schema = "[relation:users;cells:{id:0}]"
+	const schema = "[table:users;cells:{id:0}]"
 	for _, tt := range []struct {
 		name    string
 		records []string
 	}{
 		{"duplicate", []string{schema, schema}},
-		{"broken schema", []string{"[relation:users;cells:{id:99}]"}},
+		{"broken schema", []string{"[table:users;cells:{id:99}]"}},
 		{"truncated schema", []string{schema[:len(schema)-1]}},
-		{"garbage between schemas", []string{schema, "bad", "[relation:posts;cells:{id:0}]"}},
+		{"garbage between schemas", []string{schema, "bad", "[table:posts;cells:{id:0}]"}},
 		{"broken root", nil},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -118,7 +118,7 @@ func TestOpenBadCatalog(t *testing.T) {
 				}
 			}
 			for _, s := range tt.records {
-				if err := catalog.AddRelation(d.File, []byte(s)); err != nil {
+				if err := catalog.AddTable(d.File, []byte(s)); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -145,7 +145,7 @@ func TestReopenMultiPageCatalog(t *testing.T) {
 	d := openDatabase(t, path)
 	const count = 160
 	for i := range count {
-		if err := catalog.AddRelation(d.File, []byte(fmt.Sprintf("[relation:table%d;cells:{id:0}]", i))); err != nil {
+		if err := catalog.AddTable(d.File, []byte(fmt.Sprintf("[table:table%d;cells:{id:0}]", i))); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -153,12 +153,12 @@ func TestReopenMultiPageCatalog(t *testing.T) {
 		t.Fatal(err)
 	}
 	reopened := openDatabase(t, path)
-	if len(reopened.RelationNames) != count {
-		t.Fatalf("got %d relations", len(reopened.RelationNames))
+	if len(reopened.TableNames) != count {
+		t.Fatalf("got %d tables", len(reopened.TableNames))
 	}
 	for i := range count {
 		name := fmt.Sprintf("table%d", i)
-		if _, ok := reopened.RelationNames[name]; !ok {
+		if _, ok := reopened.TableNames[name]; !ok {
 			t.Fatalf("lost %s", name)
 		}
 	}
